@@ -10,7 +10,10 @@
 #   ./installer.sh retour             tout annuler : retour à l'accueil Amazon d'origine
 set -uo pipefail
 cd "$(dirname "$0")"
-IP="${FIRETV_IP:-10.192.26.3}"
+# adresse de la Fire TV : FIRETV_IP=x.x.x.x la change, et elle est retenue pour les fois suivantes
+SAVED="$(cat .firetv_ip 2>/dev/null)"
+IP="${FIRETV_IP:-${SAVED:-192.168.1.42}}"
+echo "$IP" > .firetv_ip
 PKG="fr.cinema.accueil"
 SVC="$PKG/$PKG.HomeGuardService"
 A="adb -s $IP:5555"
