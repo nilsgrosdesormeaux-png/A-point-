@@ -20,6 +20,10 @@ final class SysIntents {
     static List<Intent> candidates(Context c, String what) {
         PackageManager pm = c.getPackageManager();
         List<Intent> out = new ArrayList<>();
+        // Les vrais Paramètres Fire TV : ceux qu'ouvre la roue dentée de l'accueil Amazon.
+        // (La demande « standard » d'Android est envoyée par Fire OS vers un écran factice qui ne fait rien.)
+        add(out, pm, new Intent(Settings.ACTION_SETTINGS)
+                .setComponent(new ComponentName("com.amazon.tv.launcher", "com.amazon.tv.launcher.ui.SettingsActivity")));
         if (APPS.equals(what)) {
             add(out, pm, new Intent(Settings.ACTION_APPLICATION_SETTINGS));
             add(out, pm, new Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS));
@@ -35,7 +39,10 @@ final class SysIntents {
 
     private static void add(List<Intent> out, PackageManager pm, Intent i) {
         if (i == null) return;
-        try { if (i.resolveActivity(pm) == null) return; } catch (Throwable t) { return; }
+        try {
+            ComponentName cn = i.resolveActivity(pm);
+            if (cn == null || cn.getClassName().contains("Dummy")) return;   // écran factice de Fire OS
+        } catch (Throwable t) { return; }
         out.add(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     }
 
