@@ -73,6 +73,7 @@ case "${1:-installer}" in
     echo "Processus :"; $A shell ps -A | grep "$PKG" || echo "  aucun"
     echo "Accueil Amazon désactivé : $($A shell pm list packages -d | grep -E 'launcher|homestarter' | tr '\n' ' ')"
     echo "Accueil par défaut : $($A shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME | tail -1)"
+    echo "Paramètres Fire TV : $($A shell cmd package resolve-activity --brief -a android.settings.SETTINGS | tail -1)"
     echo "Derniers événements :"; $A logcat -d -s CinemaGuard | tail -25
     ;;
   amazon-off|verrou)

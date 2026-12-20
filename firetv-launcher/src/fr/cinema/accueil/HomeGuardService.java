@@ -39,6 +39,14 @@ public class HomeGuardService extends AccessibilityService implements HomeScreen
     private long lastHomeAt = -100000;   // dernier appui Accueil (Fire OS bloque les ouvertures ~5 s après)
     private boolean afterMenu;
     private long shownAt;
+    /**
+     * Passage libre vers les Paramètres Fire TV : sur certaines Fire TV, les Paramètres vivent
+     * DANS l'appli d'accueil Amazon. Sans ce passage, Cinéma les prenait pour l'accueil Amazon
+     * et les recouvrait aussitôt (la tuile Paramètres semblait ne rien faire).
+     */
+    static final String ACTION_PASS = "fr.cinema.accueil.PASSAGE";
+    private long passUntil;
+    private String passCls;
 
     @Override protected void onServiceConnected() {
         Guard.serviceAlive = true;
@@ -68,6 +76,9 @@ public class HomeGuardService extends AccessibilityService implements HomeScreen
         f.addDataScheme("package");
         registerReceiver(receiver, f);
         registerReceiver(receiver, new IntentFilter(MainActivity.ACTION_OVERLAY));
+        registerReceiver(new BroadcastReceiver() {
+            @Override public void onReceive(Context c, Intent i) { openPass(i.getStringExtra("cls")); }
+        }, new IntentFilter(ACTION_PASS));
         Log.i(Guard.TAG, "service Accueil prêt");
     }
 
@@ -80,6 +91,7 @@ public class HomeGuardService extends AccessibilityService implements HomeScreen
         if (prefs().amazonAllowed()) { hide(); return; }
 
         if (pkg.equals(getPackageName())) {
+            if (cls.endsWith("Activity")) passUntil = 0;     // retour dans Cinéma : fin du passage
             if (cls.endsWith("MainActivity")) {             // retour sur l'accueil : on repose la couche
                 cinemaUnder = true;
                 if ("menu".equals(target)) return;          // menu d'une tuile ouvert dans l'activité
@@ -94,6 +106,14 @@ public class HomeGuardService extends AccessibilityService implements HomeScreen
             return;
         }
         if (pkg.equals(AMAZON_HOME)) {
+            // pendant le passage, l'écran d'accueil Amazon lui-même (pas celui des Paramètres) = appui sur Menu
+            boolean realHome = passCls != null && !passCls.endsWith(cls) && cls.contains("HomeActivity");
+            if (realHome) passUntil = 0;
+            if (android.os.SystemClock.uptimeMillis() < passUntil) {
+                Log.i(Guard.TAG, "Paramètres Amazon laissés ouverts : " + cls);
+                hide();
+                return;
+            }
             for (String k : LET_THROUGH) if (cls.contains(k)) return;
             long now = android.os.SystemClock.uptimeMillis();
             // Fire OS envoie souvent 2 signaux pour UN appui : on ne compte qu'un appui par seconde,
@@ -201,6 +221,7 @@ public class HomeGuardService extends AccessibilityService implements HomeScreen
             home.resume();
             return;
         }
+        if (t.app.system && t.app.intent.getComponent() == null) openPass(resolveCls(t.app.intent));
         target = t.app.pkg;
         h.removeCallbacks(retry);
         home.showHint(t.app.label);
@@ -223,6 +244,21 @@ public class HomeGuardService extends AccessibilityService implements HomeScreen
                     .putExtra(MainActivity.EXTRA_GUARD, true)
                     .putExtra(MainActivity.EXTRA_MENU, t.key()));
         } catch (Throwable ignored) { }
+    }
+
+    private String resolveCls(Intent i) {
+        try {
+            android.content.pm.ResolveInfo ri = getPackageManager().resolveActivity(i, 0);
+            return ri == null ? null : ri.activityInfo.packageName + "/" + ri.activityInfo.name;
+        } catch (Throwable t) { return null; }
+    }
+
+    /** Laisse les Paramètres (même s'ils sont dans l'appli Amazon) pendant 10 min ou jusqu'au retour dans Cinéma. */
+    private void openPass(String cls) {
+        passCls = cls;
+        passUntil = android.os.SystemClock.uptimeMillis() + 10 * 60 * 1000L;
+        h.removeCallbacks(retry);
+        Log.i(Guard.TAG, "ouverture des Paramètres : " + cls);
     }
 
     @Override public void onInterrupt() { }

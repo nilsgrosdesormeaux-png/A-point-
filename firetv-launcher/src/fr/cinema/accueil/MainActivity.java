@@ -118,6 +118,10 @@ public class MainActivity extends Activity implements HomeScreen.Host {
             Toast.makeText(this, "Thème : " + Themes.get(p.theme()).name, Toast.LENGTH_SHORT).show();
             return;
         }
+        if (t.app.system && t.app.intent.getComponent() == null) {
+            // prévient le service : les Paramètres Fire TV ne doivent pas être recouverts
+            sendBroadcast(new Intent("fr.cinema.accueil.PASSAGE").setPackage(getPackageName()));
+        }
         try {
             Bundle anim = ActivityOptions.makeScaleUpAnimation(t.card, 0, 0, t.card.getWidth(), t.card.getHeight()).toBundle();
             startActivity(t.app.intent, anim);
