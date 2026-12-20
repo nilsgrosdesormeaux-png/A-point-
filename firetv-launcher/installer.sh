@@ -15,7 +15,17 @@ PKG="fr.cinema.accueil"
 SVC="$PKG/$PKG.HomeGuardService"
 A="adb -s $IP:5555"
 
-adb connect "$IP:5555" >/dev/null
+echo "Connexion à la Fire TV ($IP)…"
+adb connect "$IP:5555" >/dev/null 2>&1 &
+CPID=$!
+for _ in $(seq 1 15); do kill -0 "$CPID" 2>/dev/null || break; sleep 1; done
+if kill -0 "$CPID" 2>/dev/null; then
+  kill "$CPID" 2>/dev/null
+  echo "La Fire TV ne répond pas. Vérifie : télé allumée, Fire TV sur le même Wi-Fi que le Mac,"
+  echo "adresse IP (Paramètres > Ma Fire TV > À propos > Réseau), et accepte la fenêtre"
+  echo "« Autoriser le débogage » si elle s'affiche sur la télé. Puis relance."
+  exit 1
+fi
 if ! $A get-state 2>/dev/null | grep -q device; then
   echo "Fire TV introuvable sur $IP. Vérifie l'IP (Paramètres > Ma Fire TV > À propos > Réseau)"
   echo "et lance : FIRETV_IP=x.x.x.x ./installer.sh"; exit 1
