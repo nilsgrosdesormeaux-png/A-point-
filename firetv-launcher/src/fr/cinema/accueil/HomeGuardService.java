@@ -83,7 +83,49 @@ public class HomeGuardService extends AccessibilityService implements HomeScreen
         Log.i(Guard.TAG, "service Accueil prêt");
     }
 
-    @Override protected boolean onKeyEvent(KeyEvent e) { return false; }
+    // ---------- sortie des Paramètres Fire TV ----------
+    // Les Paramètres vivent dans l'écran Amazon : en les quittant, Fire OS ne prévient personne.
+    // On écoute donc la touche Retour : maintenue (ou 3 appuis rapides) = retour à Cinéma.
+    // Sans aucune touche pendant 3 minutes, Cinéma revient aussi tout seul.
+    private long backDownAt, firstTapAt, lastKeyAt;
+    private int taps;
+
+    @Override protected boolean onKeyEvent(KeyEvent e) {
+        long now = android.os.SystemClock.uptimeMillis();
+        if (now >= passUntil) return false;
+        lastKeyAt = now;
+        if (e.getKeyCode() != KeyEvent.KEYCODE_BACK) return false;
+        if (e.getAction() == KeyEvent.ACTION_DOWN) {
+            if (e.getRepeatCount() == 0) backDownAt = e.getEventTime();
+            else if (e.getEventTime() - backDownAt >= 700) { exitPass("Retour maintenu"); return true; }
+            return false;
+        }
+        if (e.getAction() == KeyEvent.ACTION_UP) {
+            if (e.getEventTime() - backDownAt >= 700) { exitPass("Retour maintenu"); return true; }
+            if (now - firstTapAt > 1500) { firstTapAt = now; taps = 0; }
+            if (++taps >= 3) { exitPass("3 appuis sur Retour"); return true; }
+        }
+        return false;
+    }
+
+    private final Runnable idleCheck = new Runnable() {
+        @Override public void run() {
+            long now = android.os.SystemClock.uptimeMillis();
+            if (now >= passUntil) return;
+            if (now - lastKeyAt > 3 * 60 * 1000L) { exitPass("Paramètres laissés sans toucher"); return; }
+            h.postDelayed(this, 20000);
+        }
+    };
+
+    private void exitPass(String why) {
+        if (passUntil == 0) return;
+        Log.i(Guard.TAG, "retour à Cinéma depuis les Paramètres : " + why);
+        passUntil = 0;
+        target = null;
+        h.removeCallbacks(idleCheck);
+        show(true);
+        startRetry();
+    }
 
     @Override public void onAccessibilityEvent(AccessibilityEvent e) {
         if (e == null || e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
@@ -279,6 +321,11 @@ public class HomeGuardService extends AccessibilityService implements HomeScreen
         passCls = cls;
         passUntil = android.os.SystemClock.uptimeMillis() + 10 * 60 * 1000L;
         passOpenedAt = android.os.SystemClock.uptimeMillis();
+        lastKeyAt = passOpenedAt;
+        h.removeCallbacks(idleCheck);
+        h.postDelayed(idleCheck, 20000);
+        if (cls == null) android.widget.Toast.makeText(this,
+                "Pour revenir à Cinéma : maintiens Retour, ou appuie 3 fois", android.widget.Toast.LENGTH_LONG).show();
         h.removeCallbacks(retry);
         Log.i(Guard.TAG, "ouverture des Paramètres : " + cls);
     }
