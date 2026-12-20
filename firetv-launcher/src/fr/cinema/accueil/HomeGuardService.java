@@ -47,6 +47,7 @@ public class HomeGuardService extends AccessibilityService implements HomeScreen
     static final String ACTION_PASS = "fr.cinema.accueil.PASSAGE";
     private long passUntil;
     private String passCls;
+    private long passOpenedAt;
 
     @Override protected void onServiceConnected() {
         Guard.serviceAlive = true;
@@ -107,7 +108,10 @@ public class HomeGuardService extends AccessibilityService implements HomeScreen
         }
         if (pkg.equals(AMAZON_HOME)) {
             // pendant le passage, l'écran d'accueil Amazon lui-même (pas celui des Paramètres) = appui sur Menu
-            boolean realHome = passCls != null && !passCls.endsWith(cls) && cls.contains("HomeActivity");
+            // Les Paramètres Fire TV s'affichent DANS l'écran d'accueil Amazon (onglet Paramètres) :
+            // dans les 5 s qui suivent leur ouverture, cet écran est donc les Paramètres, pas un appui sur Menu.
+            boolean justOpened = android.os.SystemClock.uptimeMillis() - passOpenedAt < 5000;
+            boolean realHome = !justOpened && passCls != null && !passCls.endsWith(cls) && cls.contains("HomeActivity");
             if (realHome) passUntil = 0;
             if (android.os.SystemClock.uptimeMillis() < passUntil) {
                 Log.i(Guard.TAG, "Paramètres Amazon laissés ouverts : " + cls);
@@ -274,6 +278,7 @@ public class HomeGuardService extends AccessibilityService implements HomeScreen
     private void openPass(String cls) {
         passCls = cls;
         passUntil = android.os.SystemClock.uptimeMillis() + 10 * 60 * 1000L;
+        passOpenedAt = android.os.SystemClock.uptimeMillis();
         h.removeCallbacks(retry);
         Log.i(Guard.TAG, "ouverture des Paramètres : " + cls);
     }
