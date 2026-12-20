@@ -120,7 +120,12 @@ public class MainActivity extends Activity implements HomeScreen.Host {
         }
         if (t.app.system && t.app.intent.getComponent() == null) {
             // prévient le service : les Paramètres Fire TV ne doivent pas être recouverts
-            sendBroadcast(new Intent("fr.cinema.accueil.PASSAGE").setPackage(getPackageName()));
+            String cls = null;
+            try {
+                android.content.pm.ResolveInfo ri = getPackageManager().resolveActivity(t.app.intent, 0);
+                if (ri != null) cls = ri.activityInfo.packageName + "/" + ri.activityInfo.name;
+            } catch (Throwable ignored) { }
+            sendBroadcast(new Intent("fr.cinema.accueil.PASSAGE").setPackage(getPackageName()).putExtra("cls", cls));
         }
         try {
             Bundle anim = ActivityOptions.makeScaleUpAnimation(t.card, 0, 0, t.card.getWidth(), t.card.getHeight()).toBundle();
