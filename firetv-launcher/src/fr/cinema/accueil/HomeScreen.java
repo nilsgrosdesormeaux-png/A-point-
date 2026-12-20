@@ -26,6 +26,8 @@ final class HomeScreen extends FrameLayout {
     interface Host { void launch(Tile t); void menu(Tile t); }
 
     static final String ACTION_RANDOM = "fr.cinema.accueil.HASARD";
+    /** Tuile Paramètres / Gérer les applis : ouverte par SysIntents (plusieurs portes possibles). */
+    static final String ACTION_SYS = "fr.cinema.accueil.SYSTEME";
     private static final float[] SIZES = {1f, 0.86f, 0.72f};
     private static final String ALL_TITLE = "Toutes les applis";
     private static final String SYS_TITLE = "Réglages";
@@ -147,8 +149,10 @@ final class HomeScreen extends FrameLayout {
         }
     }
 
-    void showHint(String label) {
-        heroSub.setText("Ouverture");
+    void showHint(String label) { showHint("Ouverture", label); }
+
+    void showHint(String sub, String label) {
+        heroSub.setText(sub);
         heroTitle.setText(label);
     }
 
@@ -243,8 +247,8 @@ final class HomeScreen extends FrameLayout {
         List<AppEntry> l = new ArrayList<>();
         l.add(sys("Thème au hasard", R.drawable.ic_dice, 0xFF4A2A1A, new Intent(ACTION_RANDOM)));
         l.add(sys("Personnaliser", R.drawable.ic_palette, 0xFF3A2C4A, new Intent(c, SettingsActivity.class)));
-        l.add(sys("Paramètres", R.drawable.ic_gear, 0xFF2A3040, new Intent(Settings.ACTION_SETTINGS)));
-        l.add(sys("Gérer les applis", R.drawable.ic_apps, 0xFF203A3A, new Intent(Settings.ACTION_APPLICATION_SETTINGS)));
+        l.add(sys("Paramètres", R.drawable.ic_gear, 0xFF2A3040, new Intent(ACTION_SYS).putExtra("what", SysIntents.SETTINGS)));
+        l.add(sys("Gérer les applis", R.drawable.ic_apps, 0xFF203A3A, new Intent(ACTION_SYS).putExtra("what", SysIntents.APPS)));
         return l;
     }
 

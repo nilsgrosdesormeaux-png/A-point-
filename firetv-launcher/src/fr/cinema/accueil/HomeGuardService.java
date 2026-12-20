@@ -221,7 +221,24 @@ public class HomeGuardService extends AccessibilityService implements HomeScreen
             home.resume();
             return;
         }
-        if (t.app.system && t.app.intent.getComponent() == null) openPass(resolveCls(t.app.intent));
+        if (HomeScreen.ACTION_SYS.equals(t.app.intent.getAction())) {
+            String what = t.app.intent.getStringExtra("what");
+            openPass(null);
+            target = t.app.pkg;
+            h.removeCallbacks(retry);
+            String opened = SysIntents.open(this, what);
+            if (opened == null) {
+                target = null;
+                passUntil = 0;
+                home.showHint("Impossible", "Paramètres indisponibles");
+                return;
+            }
+            passCls = opened;
+            home.showHint(t.app.label);
+            long wait = Math.max(0, lastHomeAt + 5200 - android.os.SystemClock.uptimeMillis());
+            h.postDelayed(giveUp, wait + 450);
+            return;
+        }
         target = t.app.pkg;
         h.removeCallbacks(retry);
         home.showHint(t.app.label);

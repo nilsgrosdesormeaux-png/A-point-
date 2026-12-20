@@ -118,6 +118,13 @@ public class MainActivity extends Activity implements HomeScreen.Host {
             Toast.makeText(this, "Thème : " + Themes.get(p.theme()).name, Toast.LENGTH_SHORT).show();
             return;
         }
+        if (HomeScreen.ACTION_SYS.equals(t.app.intent.getAction())) {
+            sendBroadcast(new Intent("fr.cinema.accueil.PASSAGE").setPackage(getPackageName())); // avant : pas de course
+            String opened = SysIntents.open(this, t.app.intent.getStringExtra("what"));
+            if (opened == null) Toast.makeText(this, "Impossible d'ouvrir les Paramètres Fire TV", Toast.LENGTH_LONG).show();
+            else sendBroadcast(new Intent("fr.cinema.accueil.PASSAGE").setPackage(getPackageName()).putExtra("cls", opened));
+            return;
+        }
         if (t.app.system && t.app.intent.getComponent() == null) {
             // prévient le service : les Paramètres Fire TV ne doivent pas être recouverts
             String cls = null;
