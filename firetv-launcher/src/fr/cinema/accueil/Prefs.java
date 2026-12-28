@@ -49,6 +49,23 @@ final class Prefs {
     boolean hideAmazon() { return bool("hideAmazon", true); }
     boolean interceptHome() { return bool("intercept", true); }
 
+    /** Raccourcis web de l'utilisateur : une ligne par site, « nom<TAB>adresse ». */
+    List<String[]> webLinks() {
+        List<String[]> out = new ArrayList<>();
+        for (String line : sp.getString("web", "").split("\n")) {
+            String[] kv = line.split("\t", 2);
+            if (kv.length == 2 && !kv[1].isEmpty()) out.add(kv);
+        }
+        return out;
+    }
+
+    void setWebLinks(List<String[]> links) {
+        StringBuilder b = new StringBuilder();
+        for (String[] kv : links) { if (b.length() > 0) b.append('\n'); b.append(kv[0].replace('\t', ' ')).append('\t').append(kv[1]); }
+        sp.edit().putString("web", b.toString()).apply();
+        bump();
+    }
+
     boolean rowsReady() { return sp.contains("row0"); }
 
     List<String> row(int i) {

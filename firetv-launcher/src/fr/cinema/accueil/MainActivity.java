@@ -93,7 +93,11 @@ public class MainActivity extends Activity implements HomeScreen.Host {
         String key = i == null ? null : i.getStringExtra(EXTRA_MENU);
         if (key != null) {
             i.removeExtra(EXTRA_MENU);
-            home.post(() -> { Tile t = home.findTile(key); if (t != null) menu(t); });
+            home.post(() -> {
+                Tile t = home.findTile(key);
+                if (t == null) return;
+                if (HomeScreen.ACTION_WEB_ADD.equals(t.app.intent.getAction())) webDialog(-1); else menu(t);
+            });
         }
     }
 
@@ -118,6 +122,7 @@ public class MainActivity extends Activity implements HomeScreen.Host {
             Toast.makeText(this, "Thème : " + Themes.get(p.theme()).name, Toast.LENGTH_SHORT).show();
             return;
         }
+        if (HomeScreen.ACTION_WEB_ADD.equals(t.app.intent.getAction())) { webDialog(-1); return; }
         if (HomeScreen.ACTION_SYS.equals(t.app.intent.getAction())) {
             sendBroadcast(new Intent("fr.cinema.accueil.PASSAGE").setPackage(getPackageName())); // avant : pas de course
             String opened = SysIntents.open(this, t.app.intent.getStringExtra("what"));
@@ -138,6 +143,10 @@ public class MainActivity extends Activity implements HomeScreen.Host {
             Bundle anim = ActivityOptions.makeScaleUpAnimation(t.card, 0, 0, t.card.getWidth(), t.card.getHeight()).toBundle();
             startActivity(t.app.intent, anim);
         } catch (Throwable e) {
+            if (t.app.pkg.startsWith("web:")) {
+                Toast.makeText(this, "Aucun navigateur : installe Amazon Silk depuis l'Appstore", Toast.LENGTH_LONG).show();
+                return;
+            }
             if (t.app.system) {
                 try { startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return; }
                 catch (Throwable ignored) { }
@@ -147,6 +156,7 @@ public class MainActivity extends Activity implements HomeScreen.Host {
     }
 
     @Override public void menu(Tile t) {
+        if (t.app.pkg.startsWith("web:")) { webMenu(t); return; }
         if (t.app.system) return;
         final String pkg = t.app.pkg;
         final int row = t.row;
@@ -188,6 +198,65 @@ public class MainActivity extends Activity implements HomeScreen.Host {
                 .setItems(labels.toArray(new String[0]), (d, w) -> acts.get(w).run())
                 .setOnDismissListener(d -> home.postDelayed(
                         () -> sendBroadcast(new Intent(ACTION_OVERLAY).setPackage(getPackageName()).putExtra("apresMenu", true)), 300))
+                .show();
+    }
+
+    // ---------- raccourcis web ----------
+
+    /** Après un dialogue, le service repose l'accueil par-dessus. */
+    private void backToOverlay() {
+        home.postDelayed(() -> sendBroadcast(new Intent(ACTION_OVERLAY).setPackage(getPackageName()).putExtra("apresMenu", true)), 300);
+    }
+
+    private void webMenu(Tile t) {
+        if (t.app.pkg.equals("web:add")) { webDialog(-1); return; }
+        final int idx = Integer.parseInt(t.app.pkg.substring(4));
+        new AlertDialog.Builder(this, R.style.CinemaDialog)
+                .setTitle(t.app.label)
+                .setItems(new String[]{"Ouvrir", "Modifier", "Supprimer"}, (d, w) -> {
+                    if (w == 0) launch(t);
+                    else if (w == 1) webDialog(idx);
+                    else { List<String[]> l = p.webLinks(); if (idx < l.size()) l.remove(idx); p.setWebLinks(l); home.rebuild(); }
+                })
+                .setOnDismissListener(d -> backToOverlay())
+                .show();
+    }
+
+    /** Ajouter (idx = -1) ou modifier un site : nom affiché sur la tuile + adresse. */
+    private void webDialog(int idx) {
+        List<String[]> links = p.webLinks();
+        String[] cur = idx >= 0 && idx < links.size() ? links.get(idx) : new String[]{"", "https://"};
+        android.widget.LinearLayout box = new android.widget.LinearLayout(this);
+        box.setOrientation(android.widget.LinearLayout.VERTICAL);
+        int pad = Ui.dp(this, 20);
+        box.setPadding(pad, pad / 2, pad, 0);
+        final android.widget.EditText name = new android.widget.EditText(this);
+        name.setHint("Nom de la tuile");
+        name.setText(cur[0]);
+        name.setSingleLine(true);
+        final android.widget.EditText url = new android.widget.EditText(this);
+        url.setHint("Adresse du site");
+        url.setText(cur[1]);
+        url.setSingleLine(true);
+        url.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        box.addView(name);
+        box.addView(url);
+        new AlertDialog.Builder(this, R.style.CinemaDialog)
+                .setTitle(idx < 0 ? "Ajouter un site" : "Modifier le site")
+                .setView(box)
+                .setPositiveButton("Enregistrer", (d, w) -> {
+                    String u = url.getText().toString().trim();
+                    if (u.isEmpty() || u.equals("https://")) return;
+                    if (!u.startsWith("http://") && !u.startsWith("https://")) u = "https://" + u;
+                    String n = name.getText().toString().trim();
+                    if (n.isEmpty()) n = android.net.Uri.parse(u).getHost();
+                    List<String[]> l = p.webLinks();
+                    if (idx >= 0 && idx < l.size()) l.set(idx, new String[]{n, u}); else l.add(new String[]{n, u});
+                    p.setWebLinks(l);
+                    home.rebuild();
+                })
+                .setNegativeButton("Annuler", null)
+                .setOnDismissListener(d -> backToOverlay())
                 .show();
     }
 

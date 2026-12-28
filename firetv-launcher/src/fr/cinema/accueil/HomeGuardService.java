@@ -267,6 +267,7 @@ public class HomeGuardService extends AccessibilityService implements HomeScreen
             home.resume();
             return;
         }
+        if (HomeScreen.ACTION_WEB_ADD.equals(t.app.intent.getAction())) { menu(t); return; } // saisie dans l'activité
         if (HomeScreen.ACTION_SYS.equals(t.app.intent.getAction())) {
             String what = t.app.intent.getStringExtra("what");
             openPass(null);
@@ -298,7 +299,7 @@ public class HomeGuardService extends AccessibilityService implements HomeScreen
 
     /** Appui long : le menu (déplacer, masquer…) s'ouvre dans l'activité, puis la couche revient. */
     @Override public void menu(Tile t) {
-        if (t.app.system) return;
+        if (t.app.system && !t.app.pkg.startsWith("web:")) return;
         target = "menu";
         hide();
         try {

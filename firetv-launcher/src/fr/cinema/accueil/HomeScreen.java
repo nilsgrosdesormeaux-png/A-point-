@@ -28,6 +28,8 @@ final class HomeScreen extends FrameLayout {
     static final String ACTION_RANDOM = "fr.cinema.accueil.HASARD";
     /** Tuile Paramètres / Gérer les applis : ouverte par SysIntents (plusieurs portes possibles). */
     static final String ACTION_SYS = "fr.cinema.accueil.SYSTEME";
+    /** Tuile « Ajouter un site » de la ligne Web. */
+    static final String ACTION_WEB_ADD = "fr.cinema.accueil.WEB_AJOUT";
     private static final float[] SIZES = {1f, 0.86f, 0.72f};
     private static final String ALL_TITLE = "Toutes les applis";
     private static final String SYS_TITLE = "Réglages";
@@ -190,6 +192,7 @@ final class HomeScreen extends FrameLayout {
             List<AppEntry> others = repo.others(p);
             if (!others.isEmpty()) addRow(ALL_TITLE, others, 3, smallW, accent);
         }
+        addRow("Web", webEntries(), 5, smallW, accent);
         addRow(SYS_TITLE, systemEntries(), 4, smallW, accent);
         built = p.version();
         rows.post(() -> {
@@ -249,6 +252,22 @@ final class HomeScreen extends FrameLayout {
         l.add(sys("Personnaliser", R.drawable.ic_palette, 0xFF3A2C4A, new Intent(c, SettingsActivity.class)));
         l.add(sys("Paramètres", R.drawable.ic_gear, 0xFF2A3040, new Intent(ACTION_SYS).putExtra("what", SysIntents.SETTINGS)));
         l.add(sys("Gérer les applis", R.drawable.ic_apps, 0xFF203A3A, new Intent(ACTION_SYS).putExtra("what", SysIntents.APPS)));
+        return l;
+    }
+
+    /** Sites ajoutés par l'utilisateur (ouverts dans le navigateur), puis la tuile « Ajouter un site ». */
+    private List<AppEntry> webEntries() {
+        List<AppEntry> l = new ArrayList<>();
+        List<String[]> links = p.webLinks();
+        for (int i = 0; i < links.size(); i++) {
+            AppEntry e = sys(links.get(i)[0], R.drawable.ic_web, 0xFF1F3550,
+                    new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(links.get(i)[1])));
+            e.pkg = "web:" + i;
+            l.add(e);
+        }
+        AppEntry add = sys("Ajouter un site", R.drawable.ic_add, 0xFF2A2A30, new Intent(ACTION_WEB_ADD));
+        add.pkg = "web:add";
+        l.add(add);
         return l;
     }
 
