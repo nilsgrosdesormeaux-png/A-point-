@@ -186,13 +186,20 @@ final class HomeScreen extends FrameLayout {
         int bigW = Ui.dp(c, 244 * m), midW = Ui.dp(c, 204 * m), smallW = Ui.dp(c, 164 * m);
         for (int r = 0; r < Prefs.ROW_TITLES.length; r++) {
             List<AppEntry> list = repo.resolve(p.row(r));
+            if (r == 0) {
+                // tes sites web, juste à droite de YouTube dans les Favoris
+                int at = list.size();
+                for (int i = 0; i < list.size(); i++)
+                    if ((list.get(i).pkg + " " + list.get(i).label).toLowerCase().contains("youtube")) { at = i + 1; break; }
+                list = new ArrayList<>(list);
+                list.addAll(at, webEntries());
+            }
             if (!list.isEmpty()) addRow(Prefs.ROW_TITLES[r], list, r, r == 0 ? bigW : midW, accent);
         }
         if (p.showAll()) {
             List<AppEntry> others = repo.others(p);
             if (!others.isEmpty()) addRow(ALL_TITLE, others, 3, smallW, accent);
         }
-        addRow("Web", webEntries(), 5, smallW, accent);
         addRow(SYS_TITLE, systemEntries(), 4, smallW, accent);
         built = p.version();
         rows.post(() -> {
